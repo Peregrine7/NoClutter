@@ -4,7 +4,6 @@ A mod for [Nuclear Option](https://store.steampowered.com/app/2168680/Nuclear_Op
 
 > **AI-created:** all of this mod's code and documentation was written by AI (Anthropic's Claude Opus 5.6). A human provided the ideas, direction and in-game testing.
 
-![Turning declutter on, seen from a helicopter on a mountainside](docs/declutter-1.gif)
 
 ![Turning declutter on, flying towards a mountain ridge](docs/declutter-2.gif)
 
