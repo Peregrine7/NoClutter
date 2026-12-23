@@ -13,10 +13,6 @@ Four separate things can happen to an icon. Each has its own cause, and they sta
 | Position out of date (the "?" state, unseen for 10 s) | Static | `Normal`, `Static`, `Hide` |
 | Everything else | Size | `Normal`, `Minimize` (the game's small dot), `Pixel2x2`, `Pixel1x1`, `Hide` |
 
-![Simulated preview of each effect](effects-preview.png)
-
-*Simulated from the game's icons and marker shader at 1080p, enlarged, with approximate glow. Not a screenshot.*
-
 If several size rules match, the strongest wins. `Hide` from any rule hides the icon. The 2x2 and 1x1 dots are too small to show stripes or static, but they still dim.
 
 ## Modes
