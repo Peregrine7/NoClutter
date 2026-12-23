@@ -35,7 +35,12 @@ Units with an out-of-date position flicker with static on the map.
 ## Install
 
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (x64) for Nuclear Option.
-2. Build the mod (below), which can also copy it into the game for you.
+2. Download **HudDeclutter-v0.6.0.zip** from [Releases](https://github.com/Peregrine7/NoClutter/releases/latest).
+3. With the game closed, extract it into your Nuclear Option folder, the one with `NuclearOption.exe` in it. The mod ends up at `BepInEx/plugins/HudDeclutter/HudDeclutter.dll`.
+
+To uninstall, delete the `BepInEx/plugins/HudDeclutter` folder.
+
+## Build it yourself
 
 You need the [.NET SDK](https://dotnet.microsoft.com/download). If the game isn't in the default Steam folder, create `GameDir.local.targets` next to the project first:
 
@@ -43,11 +48,13 @@ You need the [.NET SDK](https://dotnet.microsoft.com/download). If the game isn'
 <Project><PropertyGroup><GameDir>D:\SteamLibrary\steamapps\common\Nuclear Option</GameDir></PropertyGroup></Project>
 ```
 
-Then, with the game closed:
+Then, with the game closed, build it and copy it into the game:
 
 ```powershell
 dotnet build HudDeclutter.csproj -c Release -p:InstallToGame=true
 ```
+
+Leave out `-p:InstallToGame=true` to build only.
 
 ## Use
 
