@@ -13,14 +13,18 @@ These cover the rules and whether the hooks fit the game. They can't show how it
 - [ ] Each mode in both HUD styles: opacity, stripes, and no flicker.
 - [ ] Striped icons and dots keep their shape, and changing the pattern updates them within a second.
 - [ ] Stripes scroll smoothly without a jump, and stop when the speed is 0.
+- [ ] In the settings menu, every row lines up without cut-off text, buttons and sliders work, typing a number works (including a decimal), and Reset works.
+- [ ] In a built-in mode the rule rows are faded, and clicking one switches to Custom.
 - [ ] Pulse affects only the chosen effects.
 - [ ] Pixel2x2 and Pixel1x1 are sharp and the right size.
 - [ ] The mode appears on the HUD when cycled and when changed in Configuration Manager.
 - [ ] Icons dim in steps with distance. A ridge stripes them at any distance, aircraft included, without dimming close ones.
 - [ ] A distant unit behind terrain that nobody has seen for 10 s is dimmed, striped and shows static, all at once.
-- [ ] A SAM in range stays visible in Minimal; an incoming missile is always full brightness.
+- [ ] A SAM in range stays visible in Minimal; a missile flashing yellow is always full size and brightness, in every mode, with `ThreatProtection = None`, behind terrain, and with the gear down. With the gear down it disappears again once it's no longer a threat.
+- [ ] In both HUD styles, a missile you fire stays a full-size icon until it hits: beyond 15 km, behind terrain, with the gear down. Wingmen's missiles still follow the friendly missiles rule. Turning `OwnMissilesFull` off mid-flight returns yours to that rule, and Off mode returns them to the game's own size.
 - [ ] Cycle to Off, and hold Show All: every icon returns to its normal size and look.
 - [ ] Objective markers and their text dim or disappear together with each `Objectives` setting, in both HUD styles, and return in Off or while holding Show All.
 - [ ] On the map and minimap, a unit unseen for 10 s shows static, and it clears within a second of being spotted.
+- [ ] Units showing static also have faint, changing squares inside and along the edge of the icon, on the map and in both HUD styles. *Added noise* changes how strong they are, and 0 removes them.
 - [ ] The select button ignores hidden icons.
 - [ ] Frame rate in a large mission, compared with Off.

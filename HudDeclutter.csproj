@@ -4,7 +4,7 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>HudDeclutter</AssemblyName>
     <Product>HUD Declutter</Product>
-    <Version>0.6.1</Version>
+    <Version>0.9.1</Version>
     <LangVersion>latest</LangVersion>
     <RootNamespace>HudDeclutter</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -18,7 +18,7 @@
   </ItemGroup>
   <!-- Private=false: these ship with the game, never copy them next to the plugin. -->
   <ItemGroup>
-    <GameReference Include="Assembly-CSharp;Mirage;Rewired_Core;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.TextRenderingModule;Unity.TextMeshPro" />
+    <GameReference Include="Assembly-CSharp;Mirage;Rewired_Core;UnityEngine;UnityEngine.CoreModule;UnityEngine.IMGUIModule;UnityEngine.PhysicsModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.TextRenderingModule;Unity.TextMeshPro" />
     <Reference Include="@(GameReference)">
       <HintPath>$(GameDir)\NuclearOption_Data\Managed\%(Identity).dll</HintPath>
       <Private>false</Private>

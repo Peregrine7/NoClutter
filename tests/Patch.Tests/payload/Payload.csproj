@@ -4,6 +4,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2" PrivateAssets="all" />
     <Reference Include="0Harmony"><HintPath>$(GameDir)\BepInEx\core\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="BepInEx"><HintPath>$(GameDir)\BepInEx\core\BepInEx.dll</HintPath><Private>false</Private></Reference>
     <GameReference Include="Assembly-CSharp;Mirage;UnityEngine.CoreModule" />
     <Reference Include="@(GameReference)"><HintPath>$(GameDir)\NuclearOption_Data\Managed\%(Identity).dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>

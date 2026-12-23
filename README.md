@@ -16,11 +16,11 @@ Each effect means one thing, and they can stack on the same icon.
 | Far away | Dims in steps, then hides |
 | Behind terrain | Gets stripes |
 | Not seen for a while (the "?" state) | Breaks up with static, on the HUD and the map |
-| Low priority, such as friendly vehicles or targets your weapon can't damage | Shrinks to a dot, or hides |
+| Low priority, such as friendly vehicles | Shrinks to a dot, or hides |
 
 Mission objective markers are hidden on the HUD by default. They stay on the map, and `Light` mode or the `Objectives` setting brings them back.
 
-Selected targets, missiles your warning system has detected and radars locked onto you always show in full. Other enemies that can reach you are never dimmed, shrunk or hidden.
+Selected targets, missiles your warning system has detected and radars locked onto you always show in full. So do missiles you fired, unless you turn that off. Other enemies that can reach you are never dimmed, shrunk or hidden.
 
 ### Line of sight
 

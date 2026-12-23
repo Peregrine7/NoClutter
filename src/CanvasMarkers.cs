@@ -21,6 +21,7 @@ internal static class CanvasMarkers
     private static readonly AccessTools.FieldRef<HUDUnitMarker, bool> Maximized = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("maximized");
     private static readonly AccessTools.FieldRef<HUDUnitMarker, bool> Flashing = AccessTools.FieldRefAccess<HUDUnitMarker, bool>("flashing");
     private static readonly AccessTools.FieldRef<HUDUnitMarker, float> TimeCreated = AccessTools.FieldRefAccess<HUDUnitMarker, float>("timeCreated");
+    private static readonly AccessTools.FieldRef<HUDUnitMarker, float> FullSizeRange = AccessTools.FieldRefAccess<HUDUnitMarker, float>("customRange");
     private static bool _touched;
 
     internal static void Apply(CombatHUD hud)
@@ -32,17 +33,45 @@ internal static class CanvasMarkers
         }
         if (!hud.drawUnitMarkers || hud.aircraft == null) return;
         _touched = true;
+        try { IncomingMissiles.Reveal(hud, Markers(hud)); }
+        catch (Exception e) { Plugin.Report("incoming missiles", e); }
 
         float pixelsPerScale = 0f;
         foreach (HUDUnitMarker marker in Markers(hud))
         {
             // Disabled means behind the camera or suppressed by the game, so there is nothing to draw.
             if (marker?.image == null || marker.unit == null || !marker.image.enabled) continue;
-            UnitState state = UnitTracker.Update(marker.unit, hud.aircraft,
-                marker.selected || Flashing(marker), !Maximized(marker), Time.timeSinceLevelLoad - TimeCreated(marker));
-            if (pixelsPerScale <= 0f) pixelsPerScale = PixelsPerScale(marker.image);
-            Draw(hud, marker, state, pixelsPerScale);
+            try
+            {
+                // The game only resizes one marker per frame, so a missile that has just locked on could stay a dot for many seconds.
+                if (!Maximized(marker) && Flashing(marker) && !marker.selected && UnitTracker.IsIncomingMissile(marker.unit, hud.aircraft))
+                    RestoreSize(hud, marker);
+                KeepFullSize(hud, marker, UnitTracker.IsOwnMissile(marker.unit, hud.aircraft));
+                UnitState state = UnitTracker.Update(marker.unit, hud.aircraft,
+                    marker.selected || Flashing(marker), !Maximized(marker), Time.timeSinceLevelLoad - TimeCreated(marker));
+                if (pixelsPerScale <= 0f) pixelsPerScale = PixelsPerScale(marker.image);
+                Draw(hud, marker, state, pixelsPerScale);
+            }
+            catch (Exception e)
+            {
+                // Per marker, and falling back to visible: a fault on one icon must never leave another, such as an incoming missile, hidden.
+                Plugin.Report("canvas marker", e);
+                marker.image.canvasRenderer.SetAlpha(1f);
+                marker.image.overrideSprite = null;
+            }
         }
+    }
+
+    /// <summary>
+    /// The game shrinks icons beyond a range to dots. Making that range endless keeps the icon at the size it has
+    /// up close, however the game or another mod updates it.
+    /// </summary>
+    private static void KeepFullSize(CombatHUD hud, HUDUnitMarker marker, bool keep)
+    {
+        // Applying the HUD options resets the range, so this is checked every frame.
+        if (float.IsPositiveInfinity(FullSizeRange(marker)) == keep) return;
+        FullSizeRange(marker) = keep ? float.PositiveInfinity : SceneSingleton<HUDOptions>.i.CheckMaximizeIcon(marker.unit);
+        RestoreSize(hud, marker);
     }
 
     private static void Draw(CombatHUD hud, HUDUnitMarker marker, UnitState state, float pixelsPerScale)
@@ -115,11 +144,13 @@ internal static class CanvasMarkers
     {
         _touched = false;
         if (hud == null) return;
+        IncomingMissiles.Restore(hud);
         foreach (HUDUnitMarker marker in Markers(hud))
         {
             if (marker?.image == null) continue;
             marker.image.canvasRenderer.SetAlpha(1f);
             marker.image.overrideSprite = null;
+            if (marker.unit != null) KeepFullSize(hud, marker, false);
             UnitState state = UnitTracker.Get(marker.unit);
             if (state == null || !state.CanvasResized) continue;
             state.CanvasResized = false;

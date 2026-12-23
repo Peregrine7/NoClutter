@@ -23,6 +23,14 @@ internal static class PhysicalMarkersPatch
             UnitState state = UnitTracker.Update(unit, hud.aircraft, __result.isSelected == 1 || __result.isFlashing == 1,
                 __result.isMinimized == 1, Time.timeSinceLevelLoad - __result.firstSpottedTime);
 
+            if (__result.isMinimized == 1 && UnitTracker.IsOwnMissile(unit, hud.aircraft))
+            {
+                // As the game sets up a full-size icon.
+                __result.isMinimized = 0;
+                __result.baseIconSize = unit.definition.iconSize;
+                __result.iconIndex = PhysicalHUDMarkerAtlas.GetSliceIndex(
+                    mode == FactionMode.Enemy ? unit.definition.hostileIcon : unit.definition.friendlyIcon);
+            }
             if (state.Hidden)
             {
                 __result.drawState = 0; // The marker job skips these.

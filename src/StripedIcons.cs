@@ -27,6 +27,7 @@ internal static class StripedIcons
     private const int SlotCount = 64, SlotDrawsPerUpdate = 2;
     private static readonly Dictionary<SlotKey, Slot> Slots = new Dictionary<SlotKey, Slot>();
     private static readonly Dictionary<(int, int), byte[]> SlotPatterns = new Dictionary<(int, int), byte[]>();
+    private static readonly Dictionary<int, bool[]> Silhouettes = new Dictionary<int, bool[]>(); // By atlas slice.
     private static Texture2D _scratch;
 
     /// <param name="Variant">Index into the stripe counts, or -1 for no stripes.</param>
@@ -36,7 +37,7 @@ internal static class StripedIcons
 
     private sealed class Slot { public int Slice, Step = -1; public bool Drawn; public float LastUsed, LastDrawn; }
 
-    private sealed class Shape { public byte[] Coverage; public int Width, Height; public bool Opaque; public float PixelsPerUnit; }
+    private sealed class Shape { public byte[] Coverage; public bool[] Silhouette; public int Width, Height; public bool Opaque; public float PixelsPerUnit; }
 
     /// <summary>Scroll frames for one atlas slice. Built once, then playing them is only a GPU copy.</summary>
     private sealed class Animation
@@ -114,6 +115,7 @@ internal static class StripedIcons
         _atlas = null;
         ClearAnimations();
         Slots.Clear();
+        Silhouettes.Clear();
         if (atlas == null) return;
         int size = atlas.width, count = atlas.depth, mips = atlas.mipmapCount;
         int depth = count * (DeclutterRules.StripeCounts.Length + 1) + 1 + SlotCount;
@@ -274,6 +276,8 @@ internal static class StripedIcons
     {
         int size = _atlas.width;
         byte[] alpha = _coverage[key.Icon];
+        if (!Silhouettes.TryGetValue(key.Icon, out bool[] silhouette))
+            Silhouettes[key.Icon] = silhouette = DeclutterRules.Silhouette(alpha, size, size);
         if (key.Variant >= 0)
         {
             if (!SlotPatterns.TryGetValue((key.Variant, _frame), out byte[] pattern))
@@ -281,6 +285,7 @@ internal static class StripedIcons
             alpha = DeclutterRules.ApplyPattern(alpha, pattern, size, size, Plugin.Style.Value);
         }
         alpha = DeclutterRules.ApplyStatic(alpha, size, size, key.Cells, Plugin.MapStaticAmount.Value, step + key.Icon * 31);
+        alpha = DeclutterRules.AddNoise(alpha, silhouette, size, size, key.Cells, NoiseLevel(false), step + key.Icon * 31);
         var pixels = new Color32[alpha.Length];
         for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, alpha[i]);
         if (_scratch == null) _scratch = new Texture2D(size, size, TextureFormat.RGBA32, _atlas.mipmapCount > 1, true);
@@ -390,7 +395,10 @@ internal static class StripedIcons
             result = DeclutterRules.ApplyPattern(result, pattern, shape.Width, shape.Height, Plugin.Style.Value);
         }
         if (key.Cells > 0)
+        {
             result = DeclutterRules.ApplyStatic(result, shape.Width, shape.Height, key.Cells, Plugin.MapStaticAmount.Value, key.Static);
+            result = DeclutterRules.AddNoise(result, shape.Silhouette ??= DeclutterRules.Silhouette(shape.Coverage, shape.Width, shape.Height), shape.Width, shape.Height, key.Cells, NoiseLevel(shape.Opaque), key.Static);
+        }
         var pixels = new Color32[result.Length];
         for (int i = 0; i < pixels.Length; i++)
             pixels[i] = shape.Opaque ? new Color32(result[i], result[i], result[i], 255) : new Color32(255, 255, 255, result[i]);
@@ -399,6 +407,11 @@ internal static class StripedIcons
         LogFirst(ref _loggedStatic, key.Cells > 0, "static", key.Source);
         return sprite;
     }
+
+    /// <param name="opaque">Whether the icon is drawn in white on black instead of with alpha.</param>
+    internal static byte NoiseLevel(bool opaque) => opaque
+        ? DeclutterRules.BrightnessFor(Plugin.NoiseOpacity.Value)
+        : (byte)Mathf.RoundToInt(255f * Plugin.NoiseOpacity.Value);
 
     private static void LogFirst(ref bool logged, bool drawn, string what, Sprite source)
     {

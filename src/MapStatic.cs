@@ -6,7 +6,7 @@ namespace HudDeclutter;
 
 /// <summary>
 /// Static over map and minimap icons whose position is out of date: small chunks of the icon drop out
-/// and change several times a second.
+/// and change several times a second, with faint noise added around them.
 ///
 /// Needs no hook. It reads the map's own icon list and only sets overrideSprite, which the game never
 /// touches, so it does not matter that NO_Optimisation throttles the minimap's updates.
@@ -15,7 +15,7 @@ internal static class MapStatic
 {
     private const int Frames = 8, MaxSize = 64, BuildsPerUpdate = 2, ScanFrames = 30;
 
-    private sealed class Source { public Color32[] Pixels; public byte[] Shape; public bool Opaque; public int Width, Height; public float PixelsPerUnit; }
+    private sealed class Source { public Color32[] Pixels; public byte[] Shape; public bool[] Silhouette; public bool Opaque; public int Width, Height; public float PixelsPerUnit; }
 
     private static readonly Dictionary<UnitMapIcon, int> Active = new Dictionary<UnitMapIcon, int>(); // Value: last step drawn.
     private static readonly List<UnitMapIcon> Icons = new List<UnitMapIcon>();
@@ -58,7 +58,8 @@ internal static class MapStatic
     }
 
     private static bool IsUnknown(UnitMapIcon icon, FactionHQ hq) =>
-        icon.unit != null && hq.GetTrackingData(icon.unit.persistentID) != null && UnitTracker.IsUnknown(icon.unit, hq);
+        icon.unit != null && hq.GetTrackingData(icon.unit.persistentID) != null && UnitTracker.IsUnknown(icon.unit, hq)
+        && !UnitTracker.IsIncomingMissile(icon.unit, SceneSingleton<CombatHUD>.i?.aircraft);
 
     private static void Animate(FactionHQ hq)
     {
@@ -107,16 +108,18 @@ internal static class MapStatic
             source = new Source();
             source.Pixels = StripedIcons.ReadPixels(original, MaxSize, out source.Width, out source.Height, out source.PixelsPerUnit);
             source.Shape = StripedIcons.VisibleShape(source.Pixels, out source.Opaque);
+            source.Silhouette = DeclutterRules.Silhouette(source.Shape, source.Width, source.Height);
             Sources[original] = source;
         }
         byte[] shape = DeclutterRules.ApplyStatic(source.Shape, source.Width, source.Height,
             Plugin.MapStaticDetail.Value, Plugin.MapStaticAmount.Value, frame);
+        shape = DeclutterRules.AddNoise(shape, source.Silhouette, source.Width, source.Height, Plugin.MapStaticDetail.Value, StripedIcons.NoiseLevel(source.Opaque), frame);
         var pixels = (Color32[])source.Pixels.Clone();
         for (int i = 0; i < pixels.Length; i++)
         {
             if (shape[i] == source.Shape[i]) continue;
-            if (source.Opaque) pixels[i] = new Color32(0, 0, 0, 255); // Black is the see-through part of these.
-            else pixels[i].a = 0;
+            byte s = shape[i]; // White, so the game tints it like the icon.
+            pixels[i] = source.Opaque ? new Color32(s, s, s, 255) : new Color32(255, 255, 255, s); // Black is the see-through part of the opaque ones.
         }
         return StripedIcons.MakeSprite(original.name + "_Static", pixels, source.Width, source.Height, source.PixelsPerUnit);
     }

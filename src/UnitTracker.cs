@@ -70,7 +70,7 @@ internal static class UnitTracker
         if (!States.TryGetValue(id, out UnitState state)) States[id] = state = new UnitState();
         state.LastSeen = now;
 
-        if (Plugin.Peeking || urgent || contactAge < Plugin.NewContactSeconds.Value || IsAttackingPlayer(unit, id, now))
+        if (Plugin.Peeking || urgent || contactAge < Plugin.NewContactSeconds.Value || DemandsAttention(unit, id, now))
         {
             // Straight to full: something demanding attention should not fade in.
             state.Look = default;
@@ -89,14 +89,28 @@ internal static class UnitTracker
         return state;
     }
 
-    private static bool IsAttackingPlayer(Unit unit, uint id, float now)
+    /// <summary>
+    /// A missile aimed at the player, which the game flashes yellow. No setting may alter these.
+    /// Only ones the warning system has detected, so this reveals nothing the game does not.
+    /// </summary>
+    internal static bool IsIncomingMissile(Unit unit, Aircraft aircraft)
     {
-        if (unit is Missile missile)
-        {
-            // Only missiles the warning system has detected, so this reveals nothing the game does not.
-            MissileWarning warning = _aircraft.GetMissileWarningSystem();
-            return warning != null && warning.knownMissiles.Contains(missile);
-        }
+        if (!(unit is Missile missile) || aircraft == null) return false;
+        MissileWarning warning = aircraft.GetMissileWarningSystem();
+        return warning != null && warning.knownMissiles.Contains(missile);
+    }
+
+    /// <summary>A missile, bomb or rocket fired by the player's current aircraft, while the option to keep those clear is on.</summary>
+    internal static bool IsOwnMissile(Unit unit, Aircraft aircraft) =>
+        Plugin.OwnMissilesFull.Value && unit is Missile missile && aircraft is not null && missile.ownerID == aircraft.persistentID;
+
+    /// <summary>Missiles shown in full whatever the rules say, and with the landing gear down.</summary>
+    internal static bool IsAlwaysShown(Unit unit, Aircraft aircraft) =>
+        IsIncomingMissile(unit, aircraft) || IsOwnMissile(unit, aircraft);
+
+    private static bool DemandsAttention(Unit unit, uint id, float now)
+    {
+        if (unit is Missile) return IsAlwaysShown(unit, _aircraft);
         return RadarLocks.TryGetValue(id, out float time) && now - time < LockMemory;
     }
 

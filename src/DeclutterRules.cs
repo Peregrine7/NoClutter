@@ -110,7 +110,6 @@ public static class DeclutterRules
         {
             BeyondClose = DimEffect.DimLight, BeyondFar = DimEffect.Dim, Distant = DimEffect.Hide,
             TerrainBlocked = TerrainEffect.Striped, UnknownPosition = UnknownEffect.Static,
-            [Rule.WrongWeapon] = ShrinkEffect.Minimize,
             [Rule.FriendlySurface] = ShrinkEffect.Minimize,
             [Rule.FriendlyBuildings] = ShrinkEffect.Hide,
             [Rule.FriendlyMissiles] = ShrinkEffect.Hide,
@@ -327,6 +326,54 @@ public static class DeclutterRules
         for (int i = 0; i < alpha.Length; i++)
             result[i] = cut[i / width / cell * columns + i % width / cell] ? (byte)0 : alpha[i];
         return result;
+    }
+
+    /// <summary>
+    /// Adds faint random squares on top of <see cref="ApplyStatic"/>, roughly following the icon's shape: only
+    /// squares that touch it are used, so they spill over its edge by less than one square. They sit half a
+    /// square off the static's grid, so they never line up with the missing chunks, and never darken what is drawn.
+    /// </summary>
+    /// <param name="silhouette">From <see cref="Silhouette"/> of the unaltered icon.</param>
+    /// <param name="level">Strength of the squares, 0 to 255.</param>
+    public static byte[] AddNoise(byte[] alpha, bool[] silhouette, int width, int height, int detail, byte level, int seed)
+    {
+        if (level == 0) return alpha;
+        var random = new Random(seed * 6151 + 101); // Not the static's sequence, or the two would move together.
+        int cell = Math.Max(1, (Math.Max(width, height) + detail - 1) / detail), half = cell / 2;
+        int columns = (width + half) / cell + 1, rows = (height + half) / cell + 1;
+        int Square(int i) => (i / width + half) / cell * columns + (i % width + half) / cell;
+        var touching = new int[columns * rows];
+        for (int i = 0; i < silhouette.Length; i++)
+            if (silhouette[i]) touching[Square(i)]++;
+        // Squares that barely touch would stick out furthest for the least reason.
+        int enough = Math.Max(1, cell * cell / 10), left = 0;
+        foreach (int pixels in touching)
+            if (pixels >= enough) left++;
+        // A fixed share rather than a chance per square, or small icons would often get none.
+        var lit = new bool[touching.Length];
+        int wanted = (int)Math.Ceiling(left * NoiseShare);
+        for (int i = 0; i < lit.Length; i++)
+            if (touching[i] >= enough && random.Next(left--) < wanted) { lit[i] = true; wanted--; }
+        var result = (byte[])alpha.Clone();
+        for (int i = 0; i < result.Length; i++)
+            if (result[i] < level && lit[Square(i)]) result[i] = level;
+        return result;
+    }
+
+    /// <summary>The icon with its inside filled in: everything within its outline.</summary>
+    public static bool[] Silhouette(byte[] shape, int width, int height) => Array.ConvertAll(FindOutside(shape, width, height), o => !o);
+
+    private const double NoiseShare = 0.4;
+
+    /// <summary>
+    /// Brightness (0 to 255) that reads as this opacity on icons drawn in white on black. The marker shader ignores
+    /// the darkest 2% and works in linear light, so a plain 10% grey would not show at all.
+    /// </summary>
+    public static byte BrightnessFor(float opacity)
+    {
+        if (opacity <= 0f) return 0;
+        double linear = Math.Min(1.0, opacity / 1.136364 + 0.02);
+        return (byte)Math.Round(255.0 * (linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.Pow(linear, 1 / 2.4) - 0.055));
     }
 
     /// <summary>Combines an icon's shape with a pattern; both are 0-255 per pixel.</summary>

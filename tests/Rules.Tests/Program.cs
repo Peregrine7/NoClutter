@@ -42,7 +42,8 @@ foreach (Kind kind in new[] { Kind.Surface, Kind.Aircraft })
             var u = At(new UnitFacts { Side = Side.Enemy, Kind = kind }, km * 1000);
             u.TerrainBlocked = (bits & 1) != 0; u.UnknownPosition = (bits & 2) != 0; u.WrongWeapon = (bits & 4) != 0; u.GameMinimized = (bits & 8) != 0;
             string name = $"{kind} {km} km, {bits}";
-            Look look = Run(u, DeclutterMode.Standard);
+            RuleSet rules = DeclutterRules.ForMode(DeclutterMode.Standard); rules[Rule.WrongWeapon] = ShrinkEffect.Minimize;
+            Look look = DeclutterRules.Decide(u, rules, L());
             Check($"{name}: stripes mean terrain, at any range", u.TerrainBlocked, look.Striped);
             Check($"{name}: static means unknown", u.UnknownPosition, look.Static);
             Check($"{name}: opacity means range", dim == DimEffect.Hide ? DimEffect.Normal : dim, look.Dim);
@@ -203,6 +204,57 @@ foreach (var (name, shape, w, h) in new[] { ("outline", diamond, 128, 128), ("do
             last = now;
         }
     }
+foreach (var (name, w, h) in new[] { ("square", 64, 64), ("wide", 64, 23), ("tiny", 5, 7) })
+    foreach (int detail in new[] { 2, 5, 8, 24 })
+        for (int frame = 0; frame < 8; frame++)
+        {
+            byte[] icon = Enumerable.Range(0, w * h).Select(i => (byte)(i % w < w / 2 ? 0 : i % 3 == 0 ? 10 : 255)).ToArray();
+            bool[] everywhere = Enumerable.Repeat(true, w * h).ToArray();
+            byte[] noisy = DeclutterRules.AddNoise(icon, everywhere, w, h, detail, 26, frame);
+            Check($"noise {name} x{detail} frame {frame} only adds, faintly", true, noisy.Zip(icon).All(p => p.First == p.Second || p.First == 26 && p.Second < 26));
+            double share = DeclutterRules.AddNoise(new byte[w * h], everywhere, w, h, detail, 26, frame).Count(v => v == 26) / (double)(w * h);
+            Check($"noise {name} x{detail} frame {frame} covers some ({share:P0})", true, share > 0.02 && share < 0.9);
+            if (name != "tiny" && detail >= 5) Check($"noise {name} x{detail} frame {frame} changes", false, noisy.AsSpan().SequenceEqual(DeclutterRules.AddNoise(icon, everywhere, w, h, detail, 26, frame + 1)));
+        }
+// On an outline icon, noise fills the inside and spills over the edge by less than a square.
+bool[] filled = DeclutterRules.Silhouette(diamond, 128, 128);
+Check("silhouette covers the inside, not the corners", (true, false), (filled[64 * 128 + 64], filled[0]));
+foreach (int detail in new[] { 5, 8, 16 })
+    for (int frame = 0; frame < 8; frame++)
+    {
+        byte[] noise = DeclutterRules.AddNoise(new byte[128 * 128], filled, 128, 128, detail, 26, frame);
+        int inside = 0; float furthest = 0;
+        for (int i = 0; i < noise.Length; i++)
+        {
+            if (noise[i] == 0) continue;
+            if (filled[i]) inside++;
+            furthest = Math.Max(furthest, (Math.Abs(i % 128 - 63.5f) + Math.Abs(i / 128 - 63.5f) - 61) / MathF.Sqrt(2));
+        }
+        Check($"noise x{detail} frame {frame} stays near the shape ({furthest:0} px out)", true, furthest < MathF.Ceiling(128f / detail) * MathF.Sqrt(2));
+        Check($"noise x{detail} frame {frame} fills some of the inside", true, inside > filled.Count(f => f) * 0.15);
+    }
+Check("nothing drawn, no noise", 0, DeclutterRules.AddNoise(new byte[64], DeclutterRules.Silhouette(new byte[64], 8, 8), 8, 8, 8, 26, 1).Sum(v => v));
+if (args.Length > 0)
+{
+    // A picture to look at: the shapes with static and noise, as a PGM, noise drawn stronger so it shows.
+    var triangle = new byte[128 * 128];
+    for (int y = 0; y < 128; y++) for (int x = 0; x < 128; x++) { float slope = (110 - y) * 0.5f - Math.Abs(x - 63.5f); triangle[y * 128 + x] = (byte)(y >= 14 && (slope is > 0 and < 5 || y < 19 && slope > 0) ? 255 : 0); }
+    var picture = new byte[3 * 128 * 4 * 128];
+    var shapes = new[] { diamond, disc, triangle };
+    for (int row = 0; row < 3; row++) for (int f = 0; f < 4; f++)
+    {
+        byte[] drawn = DeclutterRules.AddNoise(DeclutterRules.ApplyStatic(shapes[row], 128, 128, 8, 0.21f, f), DeclutterRules.Silhouette(shapes[row], 128, 128), 128, 128, 8, 80, f);
+        for (int i = 0; i < drawn.Length; i++) picture[(row * 128 + i / 128) * 512 + f * 128 + i % 128] = drawn[i];
+    }
+    System.IO.File.WriteAllBytes(args[0], System.Text.Encoding.ASCII.GetBytes("P5 512 384 255\n").Concat(picture).ToArray());
+}
+Check("no noise at 0", 0, DeclutterRules.AddNoise(new byte[64], new bool[64], 8, 8, 8, 0, 1).Sum(v => v));
+// What the marker shader makes of the brightness must be the opacity asked for.
+foreach (float opacity in new[] { 0.01f, 0.1f, 0.3f, 0.5f })
+{
+    double b = DeclutterRules.BrightnessFor(opacity) / 255.0, seen = (Math.Pow((b + 0.055) / 1.055, 2.4) - 0.02) * 1.136364;
+    Check($"brightness for {opacity} reads as {seen:0.000}", true, Math.Abs(seen - opacity) < 0.004);
+}
 Check("static on an empty icon", 0, DeclutterRules.ApplyStatic(new byte[64], 8, 8, 8, 0.15f, 1).Sum(v => v));
 foreach (DeclutterMode mode in Enum.GetValues<DeclutterMode>())
 {
