@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="GameDir.targets" />
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>HudDeclutter</AssemblyName>
+    <Product>HUD Declutter</Product>
+    <Version>0.6.0</Version>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>HudDeclutter</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/**/*.cs" />
+    <PackageReference Include="BepInEx.Analyzers" Version="1.*" PrivateAssets="all" />
+    <PackageReference Include="BepInEx.Core" Version="5.*" />
+    <PackageReference Include="BepInEx.PluginInfoProps" Version="2.*" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.2" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- Private=false: these ship with the game, never copy them next to the plugin. -->
+  <ItemGroup>
+    <GameReference Include="Assembly-CSharp;Mirage;Rewired_Core;UnityEngine;UnityEngine.CoreModule;UnityEngine.PhysicsModule;UnityEngine.UI;UnityEngine.UIModule;UnityEngine.TextRenderingModule;Unity.TextMeshPro" />
+    <Reference Include="@(GameReference)">
+      <HintPath>$(GameDir)\NuclearOption_Data\Managed\%(Identity).dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <!-- Opt in with: dotnet build -c Release -p:InstallToGame=true -->
+  <Target Name="InstallMod" AfterTargets="PostBuildEvent" Condition="'$(InstallToGame)' == 'true'">
+    <MakeDir Directories="$(GameDir)\BepInEx\plugins\HudDeclutter" />
+    <Copy SourceFiles="$(TargetDir)HudDeclutter.dll" DestinationFolder="$(GameDir)\BepInEx\plugins\HudDeclutter" />
+  </Target>
+</Project>

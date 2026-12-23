@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <GameDir Condition="'$(GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option</GameDir>
+  </PropertyGroup>
+  <!-- Machine-specific path; not committed. -->
+  <Import Project="$(MSBuildThisFileDirectory)GameDir.local.targets" Condition="Exists('$(MSBuildThisFileDirectory)GameDir.local.targets')" />
+</Project>
