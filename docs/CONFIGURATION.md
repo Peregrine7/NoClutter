@@ -21,7 +21,7 @@ Switch with **HUD Declutter Cycle Mode**, or set `Mode` in Configuration Manager
 
 | Rule | Light | Standard (default) | Minimal |
 | --- | --- | --- | --- |
-| `BeyondClose`: past 6 km (surface) or 15 km (air) | - | DimLight | Dim |
+| `BeyondClose`: past 1.3 km (surface) or 1.9 km (air) | - | DimLight | Dim |
 | `BeyondFar`: past 12 km or 35 km | DimLight | Dim | DimHeavy |
 | `Distant`: past 20 km or 60 km | Dim | Hide | Hide |
 | `TerrainBlocked` | Striped | Striped | Hide |
@@ -29,14 +29,14 @@ Switch with **HUD Declutter Cycle Mode**, or set `Mode` in Configuration Manager
 | `GameMinimized`: icons the game shrinks to a dot | - | - | Hide |
 | `WrongWeapon`: enemies your selected weapon can't damage | - | Minimize | Pixel2x2 |
 | `OutsideFocus`: over 15° from the centre of your view | - | - | - |
-| `Crowded`: beyond the nearest 40 icons in view | - | Minimize | Hide |
+| `Crowded`: beyond the nearest 40 icons in view | - | - | Hide |
 | `FriendlyAircraft` | - | - | - |
 | `FriendlySurface`: vehicles, ships | - | Minimize | Hide |
 | `FriendlyBuildings`: including helipads and hangars | - | Hide | Hide |
 | `FriendlyMissiles` | - | Hide | Hide |
 | `EnemyBuildings` | - | - | Minimize |
 | `Neutral` | - | Hide | Hide |
-| `Objectives`: mission objective markers and their text | - | - | Hide |
+| `Objectives`: mission objective markers and their text | - | Hide | Hide |
 
 **Off** is the stock HUD. **Custom** lets you set each rule; editing any rule under *Custom mode* switches to it. The mode is shown on the HUD for a moment whenever it changes (see *Mode indicator* in the config).
 
@@ -64,7 +64,7 @@ Icons can also pulse in opacity. Choose which with `Pulse` under *Animation*: No
 
 `Objectives` can be `Normal`, `DimLight`, `Dim`, `DimHeavy` or `Hide`. It covers the arrow or dot, the area circle, and the name and distance text on the HUD, all together. Objectives stay on the map, where the game's own map options can hide them.
 
-On the map and minimap, units in the "?" state show static: small chunks of the icon drop out and keep changing, with about 10 to 20% missing at a time. This works in every mode except Off, whatever `UnknownPosition` is set to. `UnknownStatic` under *Map* turns it off.
+On the map and minimap, units in the "?" state show static: small chunks of the icon drop out and keep changing, with about 15 to 30% missing at a time. This works in every mode except Off, whatever `UnknownPosition` is set to. `UnknownStatic` under *Map* turns it off.
 
 ## Never decluttered
 

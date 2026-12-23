@@ -207,7 +207,7 @@ Check("static on an empty icon", 0, DeclutterRules.ApplyStatic(new byte[64], 8, 
 foreach (DeclutterMode mode in Enum.GetValues<DeclutterMode>())
 {
     foreach (DimEffect effect in Enum.GetValues<DimEffect>())
-        Check($"{mode} objectives with custom {effect}", mode == DeclutterMode.Minimal ? DimEffect.Hide : mode == DeclutterMode.Custom ? effect : DimEffect.Normal, DeclutterRules.Objectives(mode, effect));
+        Check($"{mode} objectives with custom {effect}", mode is DeclutterMode.Minimal or DeclutterMode.Standard ? DimEffect.Hide : mode == DeclutterMode.Custom ? effect : DimEffect.Normal, DeclutterRules.Objectives(mode, effect));
 }
 int Stripes(float px) => DeclutterRules.StripeCounts[DeclutterRules.StripeVariant(px, 9f)];
 Check("tiny friendly dot", 1, Stripes(3));

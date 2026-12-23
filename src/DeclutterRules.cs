@@ -111,7 +111,6 @@ public static class DeclutterRules
             BeyondClose = DimEffect.DimLight, BeyondFar = DimEffect.Dim, Distant = DimEffect.Hide,
             TerrainBlocked = TerrainEffect.Striped, UnknownPosition = UnknownEffect.Static,
             [Rule.WrongWeapon] = ShrinkEffect.Minimize,
-            [Rule.Crowded] = ShrinkEffect.Minimize,
             [Rule.FriendlySurface] = ShrinkEffect.Minimize,
             [Rule.FriendlyBuildings] = ShrinkEffect.Hide,
             [Rule.FriendlyMissiles] = ShrinkEffect.Hide,
@@ -278,7 +277,7 @@ public static class DeclutterRules
 
     public static DimEffect Objectives(DeclutterMode mode, DimEffect custom) => mode switch
     {
-        DeclutterMode.Minimal => DimEffect.Hide,
+        DeclutterMode.Standard or DeclutterMode.Minimal => DimEffect.Hide,
         DeclutterMode.Custom => custom,
         _ => DimEffect.Normal
     };

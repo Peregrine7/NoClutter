@@ -4,7 +4,7 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>HudDeclutter</AssemblyName>
     <Product>HUD Declutter</Product>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <LangVersion>latest</LangVersion>
     <RootNamespace>HudDeclutter</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

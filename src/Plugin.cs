@@ -109,12 +109,12 @@ public class Plugin : BaseUnityPlugin
             "Dashed cuts the pattern out of the icon's lines. Hatched keeps the outline and fills its inside with the pattern, which is easier to spot but busier. Dots are always cut.");
         StripeSpacing = Range("Appearance", "StripeSpacing", 9f, 3f, 30f,
             "Roughly how many screen pixels each stripe and its gap take up. Larger is bolder; very small values blur into plain dimming.");
-        StripeThickness = Range("Appearance", "StripeThickness", 0.5f, 0.15f, 0.85f, "Share of each stripe and gap that is solid.");
+        StripeThickness = Range("Appearance", "StripeThickness", 0.33f, 0.15f, 0.85f, "Share of each stripe and gap that is solid.");
         StripedDotScale = Range("Appearance", "StripedDotScale", 1f, 1f, 4f,
             "Size of the game's small dots when striped. 1 keeps their normal size; raise it to make the stripes easier to see.");
         FadeSeconds = Range("Appearance", "FadeSeconds", 0.25f, 0f, 2f, "How long icons take to fade between states. 0 is instant.");
 
-        StripeScrollSpeed = Range("Animation", "StripeScrollSpeed", 0.5f, 0f, 3f, "How many stripes move past per second on striped icons. 0 keeps them still.");
+        StripeScrollSpeed = Range("Animation", "StripeScrollSpeed", 0.75f, 0f, 3f, "How many stripes move past per second on striped icons. 0 keeps them still.");
         Pulse = Config.Bind("Animation", "Pulse", PulseTarget.None, "Which decluttered icons slowly pulse in opacity.");
         PulseSpeed = Range("Animation", "PulseSpeed", 0.5f, 0.1f, 3f, "Pulses per second.");
         PulseDepth = Range("Animation", "PulseDepth", 0.6f, 0.1f, 1f, "How far a pulse fades. 1 fades out completely.");
@@ -125,16 +125,16 @@ public class Plugin : BaseUnityPlugin
 
         MapStaticEnabled = Config.Bind("Map", "UnknownStatic", true,
             "On the map and minimap, show static over units whose position is out of date (the '?' state, see UnknownAfterSeconds). Works in every mode except Off.");
-        MapStaticAmount = Range("Map", "StaticAmount", 0.15f, 0.03f, 0.6f, "Average share of the icon missing at any moment, here and on the HUD. It varies by up to a third either way, so 0.15 gives about 10 to 20%.");
+        MapStaticAmount = Range("Map", "StaticAmount", 0.21f, 0.03f, 0.6f, "Average share of the icon missing at any moment, here and on the HUD. It varies by up to a third either way, so 0.21 gives about 15 to 30%.");
         MapStaticSpeed = Range("Map", "StaticSpeed", 8f, 1f, 30f, "How many times per second the static changes, here and on the HUD.");
         MapStaticDetail = Config.Bind("Map", "StaticDetail", 8, new ConfigDescription(
             "How many chunks fit across an icon, here and on the HUD. Higher makes them smaller; on the minimap, much above 8 blurs into plain dimming.", new AcceptableValueRange<int>(4, 24)));
 
-        SurfaceCloseKm = Range("Distances", "SurfaceCloseKm", 6f, 0f, 200f,
+        SurfaceCloseKm = Range("Distances", "SurfaceCloseKm", 1.3f, 0f, 200f,
             "Vehicles, ships and buildings nearer than this are not dimmed. Beyond it the BeyondClose rule applies. Terrain stripes apply at any distance, but TerrainBlocked = Hide only hides beyond this. 0 disables the close band.");
         SurfaceFarKm = Range("Distances", "SurfaceFarKm", 12f, 0f, 200f, "Beyond this the BeyondFar rule applies instead of BeyondClose. 0 disables.");
         SurfaceDistantKm = Range("Distances", "SurfaceDistantKm", Migrate("SurfaceDistanceKm", 20f), 0f, 200f, "Beyond this the Distant rule applies instead. 0 disables.");
-        AirCloseKm = Range("Distances", "AirCloseKm", 15f, 0f, 200f, "The same, for aircraft and missiles.");
+        AirCloseKm = Range("Distances", "AirCloseKm", 1.9f, 0f, 200f, "The same, for aircraft and missiles.");
         AirFarKm = Range("Distances", "AirFarKm", 35f, 0f, 200f, "The same, for aircraft and missiles.");
         AirDistantKm = Range("Distances", "AirDistantKm", Migrate("AirDistanceKm", 60f), 0f, 200f, "The same, for aircraft and missiles.");
         UnknownAfterSeconds = Range("Limits", "UnknownAfterSeconds", 10f, 4f, 300f,
@@ -166,7 +166,7 @@ public class Plugin : BaseUnityPlugin
             "Friendly aircraft.", "Friendly vehicles and ships.", "Friendly buildings, including helipads and hangars.", "Friendly missiles and bombs.",
             "Enemy buildings.", "Units belonging to no faction."
         };
-        CustomObjectives = Config.Bind("Custom mode", "Objectives", DimEffect.Normal,
+        CustomObjectives = Config.Bind("Custom mode", "Objectives", DimEffect.Hide,
             "Mission objective markers on the HUD: the arrow or dot, the area circle, and the name and distance text, all together. They stay on the map.");
         for (int i = 0; i < CustomRules.Length; i++)
             CustomRules[i] = Config.Bind("Custom mode", ((Rule)i).ToString(), defaults.Shrink[i],

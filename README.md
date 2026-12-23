@@ -18,6 +18,8 @@ Each effect means one thing, and they can stack on the same icon.
 | Not seen for a while (the "?" state) | Breaks up with static, on the HUD and the map |
 | Low priority, such as friendly vehicles or targets your weapon can't damage | Shrinks to a dot, or hides |
 
+Mission objective markers are hidden on the HUD by default. They stay on the map, and `Light` mode or the `Objectives` setting brings them back.
+
 Selected targets, missiles your warning system has detected and radars locked onto you always show in full. Other enemies that can reach you are never dimmed, shrunk or hidden.
 
 ### Line of sight
@@ -35,7 +37,7 @@ Units with an out-of-date position flicker with static on the map.
 ## Install
 
 1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases) (x64) for Nuclear Option.
-2. Download **HudDeclutter-v0.6.0.zip** from [Releases](https://github.com/Peregrine7/NoClutter/releases/latest).
+2. Download the **HudDeclutter** zip from [Releases](https://github.com/Peregrine7/NoClutter/releases/latest).
 3. With the game closed, extract it into your Nuclear Option folder, the one with `NuclearOption.exe` in it. The mod ends up at `BepInEx/plugins/HudDeclutter/HudDeclutter.dll`.
 
 To uninstall, delete the `BepInEx/plugins/HudDeclutter` folder.
