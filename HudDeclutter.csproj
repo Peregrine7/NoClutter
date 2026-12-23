@@ -4,10 +4,12 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>HudDeclutter</AssemblyName>
     <Product>HUD Declutter</Product>
-    <Version>0.9.1</Version>
+    <Version>0.9.2</Version>
     <LangVersion>latest</LangVersion>
     <RootNamespace>HudDeclutter</RootNamespace>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- No local paths in the DLL, so building the same commit anywhere gives the same file. -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/**/*.cs" />
