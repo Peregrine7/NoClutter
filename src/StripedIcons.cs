@@ -30,7 +30,7 @@ internal static class StripedIcons
     private static readonly Dictionary<int, bool[]> Silhouettes = new Dictionary<int, bool[]>(); // By atlas slice.
     private static Texture2D _scratch;
 
-    /// <param name="Variant">Index into the stripe counts, or -1 for no stripes.</param>
+    /// <param name="Variant">Index into the stripe counts, plus their number for thin cuts, or -1 for neither.</param>
     /// <param name="Cells">Static chunks across the icon, or 0 for no static.</param>
     private readonly record struct CanvasKey(Sprite Source, int Variant, int Scroll, int Cells, int Static);
     private readonly record struct SlotKey(int Icon, int Variant, int Cells);
@@ -57,12 +57,13 @@ internal static class StripedIcons
     internal static int SolidSlice => _coverage == null ? -1 : Originals * (DeclutterRules.StripeCounts.Length + 1);
 
     /// <summary>The altered twin of an atlas slice, or the slice itself if the atlas could not be extended.</summary>
-    internal static int ForAtlas(int slice, float pixels, bool striped, bool withStatic)
+    internal static int ForAtlas(int slice, float pixels, bool striped, bool cut, bool withStatic)
     {
         if (slice >= Originals) return slice;
-        if (withStatic)
+        // Only locked units get cuts, so there are too few to be worth baking into the atlas.
+        if (withStatic || cut)
         {
-            Slot slot = FindSlot(new SlotKey(slice, striped ? Variant(pixels) : -1, DeclutterRules.StaticCells(pixels, Plugin.MapStaticDetail.Value)));
+            Slot slot = FindSlot(new SlotKey(slice, Variant(pixels, striped, cut), withStatic ? DeclutterRules.StaticCells(pixels, Plugin.MapStaticDetail.Value) : 0));
             if (slot != null && slot.Drawn) return slot.Slice;
         }
         return striped ? Striped(slice, pixels) : slice;
@@ -104,6 +105,22 @@ internal static class StripedIcons
     }
 
     private static int Variant(float pixels) => DeclutterRules.StripeVariant(pixels, Plugin.StripeSpacing.Value);
+
+    private static int Variant(float pixels, bool striped, bool cut) =>
+        striped ? Variant(pixels) : cut ? Variant(pixels) + DeclutterRules.StripeCounts.Length : -1;
+
+    /// <summary>Stripes or cuts an icon's shape.</summary>
+    private static byte[] ApplyVariant(byte[] shape, int width, int height, int variant, byte[] pattern) =>
+        // Cuts are taken out of the lines whatever the style: hatching would nearly fill the icon.
+        DeclutterRules.ApplyPattern(shape, pattern, width, height, variant < DeclutterRules.StripeCounts.Length ? Plugin.Style.Value : StripeStyle.Dashed);
+
+    private static byte[] VariantPattern(int width, int height, int variant, int frame)
+    {
+        int counts = DeclutterRules.StripeCounts.Length;
+        return variant < counts
+            ? Pattern(width, height, DeclutterRules.StripeCounts[variant], frame)
+            : Pattern(width, height, DeclutterRules.StripeCounts[variant - counts], frame, 1f - Plugin.LockedCutSize.Value);
+    }
 
     /// <summary>
     /// Replaces the atlas with a deeper one: the originals at their old indices, then one full set per
@@ -214,12 +231,12 @@ internal static class StripedIcons
         finally { Object.Destroy(texture); }
     }
 
-    private static byte[] Pattern(int width, int height, int count, int frame = 0)
+    private static byte[] Pattern(int width, int height, int count, int frame = 0, float? solid = null)
     {
         var result = new byte[width * height];
         int size = Mathf.Max(width, height);
-        StripePattern kind = Plugin.Pattern.Value;
-        float thickness = Plugin.StripeThickness.Value, gap = Plugin.StripeGapOpacity.Value;
+        StripePattern kind = solid.HasValue ? DeclutterRules.ForCuts(Plugin.Pattern.Value) : Plugin.Pattern.Value;
+        float thickness = solid ?? Plugin.StripeThickness.Value, gap = Plugin.StripeGapOpacity.Value;
         for (int i = 0; i < result.Length; i++)
             result[i] = (byte)(255f * DeclutterRules.PatternAlpha(kind, i % width, i / width, size, count, thickness, gap, (float)frame / Frames));
         return result;
@@ -255,20 +272,23 @@ internal static class StripedIcons
     /// <summary>Redraws the most out-of-date slices, a few per frame. With many in use, static changes more slowly.</summary>
     private static void DrawSlots()
     {
-        int step = (int)StaticTime;
+        int staticStep = (int)StaticTime;
         for (int n = 0; n < SlotDrawsPerUpdate; n++)
         {
             SlotKey key = default;
             Slot next = null;
+            int nextStep = 0;
             foreach (KeyValuePair<SlotKey, Slot> pair in Slots)
             {
                 Slot slot = pair.Value;
+                int step = pair.Key.Cells > 0 ? staticStep : _frame;
                 if (slot.Step == step || Time.unscaledTime - slot.LastUsed > 0.5f || (next != null && slot.LastDrawn >= next.LastDrawn)) continue;
                 key = pair.Key;
                 next = slot;
+                nextStep = step;
             }
             if (next == null) return;
-            DrawSlot(key, next, step);
+            DrawSlot(key, next, nextStep);
         }
     }
 
@@ -281,11 +301,14 @@ internal static class StripedIcons
         if (key.Variant >= 0)
         {
             if (!SlotPatterns.TryGetValue((key.Variant, _frame), out byte[] pattern))
-                SlotPatterns[(key.Variant, _frame)] = pattern = Pattern(size, size, DeclutterRules.StripeCounts[key.Variant], _frame);
-            alpha = DeclutterRules.ApplyPattern(alpha, pattern, size, size, Plugin.Style.Value);
+                SlotPatterns[(key.Variant, _frame)] = pattern = VariantPattern(size, size, key.Variant, _frame);
+            alpha = ApplyVariant(alpha, size, size, key.Variant, pattern);
         }
-        alpha = DeclutterRules.ApplyStatic(alpha, size, size, key.Cells, Plugin.MapStaticAmount.Value, step + key.Icon * 31);
-        alpha = DeclutterRules.AddNoise(alpha, silhouette, size, size, key.Cells, NoiseLevel(false), step + key.Icon * 31);
+        if (key.Cells > 0)
+        {
+            alpha = DeclutterRules.ApplyStatic(alpha, size, size, key.Cells, Plugin.MapStaticAmount.Value, step + key.Icon * 31);
+            alpha = DeclutterRules.AddNoise(alpha, silhouette, size, size, key.Cells, NoiseLevel(false), step + key.Icon * 31);
+        }
         var pixels = new Color32[alpha.Length];
         for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, alpha[i]);
         if (_scratch == null) _scratch = new Texture2D(size, size, TextureFormat.RGBA32, _atlas.mipmapCount > 1, true);
@@ -362,14 +385,14 @@ internal static class StripedIcons
     }
 
     /// <param name="id">Keeps the static on different units out of step.</param>
-    internal static Sprite ForCanvas(Sprite source, float pixels, bool striped, bool withStatic, uint id)
+    internal static Sprite ForCanvas(Sprite source, float pixels, bool striped, bool cut, bool withStatic, uint id)
     {
         if (source == null) return null;
-        var still = new CanvasKey(source, striped ? Variant(pixels) : -1, 0,
+        var still = new CanvasKey(source, Variant(pixels, striped, cut), 0,
             withStatic ? DeclutterRules.StaticCells(pixels, Plugin.MapStaticDetail.Value) : 0, 0);
         CanvasKey key = still with
         {
-            Scroll = striped ? _frame : 0,
+            Scroll = striped || cut ? _frame : 0,
             Static = withStatic ? (int)(((long)(StaticTime + id % 97 / 97f) + id * 5L) % Frames) : 0
         };
         if (CanvasSprites.TryGetValue(key, out Sprite sprite)) return sprite;
@@ -391,8 +414,8 @@ internal static class StripedIcons
         byte[] result = shape.Coverage;
         if (key.Variant >= 0)
         {
-            byte[] pattern = Pattern(shape.Width, shape.Height, DeclutterRules.StripeCounts[key.Variant], key.Scroll);
-            result = DeclutterRules.ApplyPattern(result, pattern, shape.Width, shape.Height, Plugin.Style.Value);
+            byte[] pattern = VariantPattern(shape.Width, shape.Height, key.Variant, key.Scroll);
+            result = ApplyVariant(result, shape.Width, shape.Height, key.Variant, pattern);
         }
         if (key.Cells > 0)
         {

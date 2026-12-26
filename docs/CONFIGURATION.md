@@ -77,6 +77,17 @@ Static, shared by the map and the HUD: `StaticAmount`, `NoiseOpacity`, `StaticSp
 
 Icons can also pulse in opacity. Choose which with `Pulse` under *Advanced*: None (default), Striped, Static, Dimmed, Pixels or All. `PulseSpeed` and `PulseDepth` adjust it. Icons shown normally never pulse, so the game's own flashing for incoming missiles stays distinct.
 
+## Enemy missiles
+
+An enemy missile stays fully visible only while it points within `ApproachAngle` (45°) of you with no terrain in between. Turn off `OnlyApproachingMissiles` (*Only missiles facing you* in the menu) to count every enemy missile as a threat instead. The rest get:
+
+- `OtherMissilesSize`: `Normal`, `Minimize`, `Pixel2x2` (default), `Pixel1x1` or `Hide`.
+- `OtherMissilesDim`: `Normal`, `DimLight` (default), `Dim`, `DimHeavy` or `Hide`.
+
+They also follow the distance, terrain and other rules like any other unit, so in Standard they hide past 100 km. It works in every mode except Off.
+
+Missiles locked onto you always stay at full size and brightness, whichever way they point and even behind terrain (see below). A missile nobody can see any more is judged by the way it was last seen pointing.
+
 ## Objectives and the map
 
 `Objectives` can be `Normal`, `DimLight`, `Dim`, `DimHeavy` or `Hide`. It covers the arrow or dot, the area circle, and the name and distance text on the HUD, all together. Objectives stay on the map, where the game's own map options can hide them.
@@ -85,10 +96,12 @@ On the map and minimap, units in the "?" state show static: small chunks of the 
 
 ## Never decluttered
 
-- Missiles aimed at you, once your warning system has detected them (the ones that flash yellow). They always show at full size and brightness on the HUD, with no stripes or static, on the map too. They also stay on the HUD with your landing gear down, when the game hides everything except aircraft. No setting changes this, but in Off mode you get the game's own behaviour.
+- Missiles aimed at you, once your warning system has detected them (the ones that flash yellow). They always show at full size and brightness on the HUD, with no static, on the map too. Behind terrain they get thin cuts (see below). They also stay on the HUD with your landing gear down, when the game hides everything except aircraft. No setting changes this, but in Off mode you get the game's own behaviour.
 - Missiles, bombs and rockets fired by the aircraft you are flying. They stay at full size and brightness at any range, and with the landing gear down. Turn off `OwnMissilesFull` (*Own missiles always full* in the menu) to treat them like other friendly missiles.
-- Selected targets, and radars locked onto you.
+- Anything you have locked, and radars locked onto you.
 - New contacts, for their first 4 seconds.
-- Threats: enemy missiles, and enemies within 1.25x their longest anti-air range. By default (`ThreatProtection = NeverHidden`) they are never dimmed, shrunk or hidden, but still get stripes and static at full brightness. `Full` leaves them untouched; `None` removes the exemption.
+- Threats: approaching enemy missiles (see *Enemy missiles*), and enemies within 1.25x their longest anti-air range. By default (`ThreatProtection = NeverHidden`) they are never dimmed, shrunk or hidden, but still get stripes and static at full brightness. `Full` leaves them untouched; `None` removes the exemption.
+
+Targets you have locked and missiles locked onto you get thin cuts while behind terrain, much lighter than stripes. `LockedCutSize` (*Cuts on locked targets* in the menu, 20%) sets how much is cut away; 0 turns them off. They use your `StripePattern` (diagonal if that is CrossHatch or Checker) and `StripeScrollSpeed`, and appear whenever `TerrainBlocked` isn't `Normal`.
 
 Hidden units can't be picked with the HUD select button unless you turn on `TargetHiddenIcons`. You can still select them on the map.

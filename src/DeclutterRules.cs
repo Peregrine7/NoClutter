@@ -60,6 +60,8 @@ public sealed class RuleSet
 public struct Look
 {
     public bool Hidden, Striped, Static;
+    /// <summary>Thin cuts on an otherwise full icon: something locked, behind terrain. Never set by <see cref="DeclutterRules.Decide"/>.</summary>
+    public bool Cut;
     /// <summary>Never Hide; that is <see cref="Hidden"/>.</summary>
     public DimEffect Dim;
     /// <summary>Never Hide; that is <see cref="Hidden"/>.</summary>
@@ -80,6 +82,8 @@ public struct UnitFacts
     public Side Side;
     public Kind Kind;
     public bool Threat, TerrainBlocked, UnknownPosition, GameMinimized, WrongWeapon, Crowded;
+    /// <summary>Pointed towards the player, from <see cref="DeclutterRules.IsHeadingAt"/>. Only set for missiles.</summary>
+    public bool HeadingAtPlayer;
     /// <summary>Distance limits this unit is beyond, from <see cref="DeclutterRules.BandsFor"/>.</summary>
     public Bands Bands;
     public float Distance, ViewAngle;
@@ -90,6 +94,10 @@ public struct Limits
     public DistanceLimits Air, Surface;
     public float FocusAngle;
     public ThreatProtection Threats;
+    /// <summary>Only enemy missiles heading for the player, with no terrain between, count as threats. The rest get the two effects below.</summary>
+    public bool OnlyApproachingMissiles;
+    public ShrinkEffect OtherMissilesSize;
+    public DimEffect OtherMissilesDim;
 }
 
 /// <summary>The decision logic, free of Unity types so it can be tested outside the game.</summary>
@@ -152,11 +160,24 @@ public static class DeclutterRules
     public static bool IsClose(in UnitFacts u, in Limits limits) =>
         (u.Kind == Kind.Aircraft || u.Kind == Kind.Missile ? limits.Air : limits.Surface).Close > 0f && (u.Bands & Bands.PastClose) == 0;
 
+    /// <summary>Whether a missile's heading is within <paramref name="limit"/> degrees of the player.</summary>
+    /// <param name="before">The last answer: a missile already counted has to turn a little further away, or it would flicker at the edge.</param>
+    public static bool IsHeadingAt(float angle, float limit, bool before) => angle <= (before ? limit + 5f : limit);
+
+    /// <summary>An enemy missile that is judged by its heading.</summary>
+    public static bool IsFilteredMissile(in UnitFacts u, in Limits limits) =>
+        limits.OnlyApproachingMissiles && u.Side == Side.Enemy && u.Kind == Kind.Missile;
+
+    public static bool IsThreat(in UnitFacts u, in Limits limits) =>
+        IsFilteredMissile(u, limits) ? u.HeadingAtPlayer && !u.TerrainBlocked : u.Threat;
+
     public static Look Decide(in UnitFacts u, RuleSet rules, in Limits limits)
     {
         var look = new Look();
-        if (u.Threat && limits.Threats == ThreatProtection.Full) return look;
-        bool keep = u.Threat && limits.Threats == ThreatProtection.NeverHidden;
+        bool filtered = IsFilteredMissile(u, limits), threat = IsThreat(u, limits);
+        if (threat && limits.Threats == ThreatProtection.Full) return look;
+        // The missile option promises to keep approaching ones visible, whatever the setting for other threats.
+        bool keep = threat && (filtered || limits.Threats == ThreatProtection.NeverHidden);
 
         // Pattern: terrain, at any range. Where hiding is not allowed the pattern is shown instead.
         if (u.TerrainBlocked && rules.TerrainBlocked != TerrainEffect.Normal)
@@ -176,18 +197,23 @@ public static class DeclutterRules
         DimEffect dim = (u.Bands & Bands.PastDistant) != 0 ? rules.Distant
             : (u.Bands & Bands.PastFar) != 0 ? rules.BeyondFar
             : (u.Bands & Bands.PastClose) != 0 ? rules.BeyondClose : DimEffect.Normal;
+        if (filtered && limits.OtherMissilesDim > dim) dim = limits.OtherMissilesDim;
         if (dim == DimEffect.Hide) look.Hidden = true;
         else look.Dim = dim;
 
         // Size: everything else.
         ShrinkEffect shrink = ShrinkEffect.Normal;
         bool hide = false;
+        void Shrink(ShrinkEffect effect)
+        {
+            if (effect == ShrinkEffect.Hide) hide = true;
+            else if (effect > shrink) shrink = effect;
+        }
         void Apply(bool matches, Rule rule)
         {
-            if (!matches) return;
-            if (rules[rule] == ShrinkEffect.Hide) hide = true;
-            else if (rules[rule] > shrink) shrink = rules[rule];
+            if (matches) Shrink(rules[rule]);
         }
+        if (filtered) Shrink(limits.OtherMissilesSize);
         Apply(u.GameMinimized, Rule.GameMinimized);
         Apply(u.WrongWeapon, Rule.WrongWeapon);
         Apply(limits.FocusAngle > 0f && u.ViewAngle > limits.FocusAngle, Rule.OutsideFocus);
@@ -259,6 +285,10 @@ public static class DeclutterRules
             return phase - (float)Math.Floor(phase) < 1f - (float)Math.Sqrt(1f - thickness);
         }
     }
+
+    /// <summary>The pattern for thin cuts. Cross-hatch and checker leave only specks when mostly solid, so they become diagonal.</summary>
+    public static StripePattern ForCuts(StripePattern pattern) =>
+        pattern is StripePattern.CrossHatch or StripePattern.Checker ? StripePattern.Diagonal : pattern;
 
     /// <summary>Opacity multiplier for a pulsing icon: swings between 1 and 1 - <paramref name="depth"/>.</summary>
     public static float Pulse(float time, float perSecond, float depth) =>

@@ -48,7 +48,7 @@ internal static class CanvasMarkers
                     RestoreSize(hud, marker);
                 KeepFullSize(hud, marker, UnitTracker.IsOwnMissile(marker.unit, hud.aircraft));
                 UnitState state = UnitTracker.Update(marker.unit, hud.aircraft,
-                    marker.selected || Flashing(marker), !Maximized(marker), Time.timeSinceLevelLoad - TimeCreated(marker));
+                    marker.selected, Flashing(marker), !Maximized(marker), Time.timeSinceLevelLoad - TimeCreated(marker));
                 if (pixelsPerScale <= 0f) pixelsPerScale = PixelsPerScale(marker.image);
                 Draw(hud, marker, state, pixelsPerScale);
             }
@@ -101,9 +101,9 @@ internal static class CanvasMarkers
                 replacement = state.Facts.Side == Side.Friendly ? GameAssets.i.minimizedFriendlySprite : GameAssets.i.minimizedHostileSprite;
             }
             if (look.Striped && dot && Plugin.StripedDotScale.Value > 1f) scale = dotScale * Plugin.StripedDotScale.Value;
-            if (look.Striped || look.Static)
+            if (look.Striped || look.Cut || look.Static)
                 replacement = StripedIcons.ForCanvas(replacement != null ? replacement : image.sprite,
-                    (scale ?? image.transform.localScale.x) * pixelsPerScale, look.Striped, look.Static, marker.unit.persistentID.Id);
+                    (scale ?? image.transform.localScale.x) * pixelsPerScale, look.Striped, look.Cut, look.Static, marker.unit.persistentID.Id);
         }
 
         if (scale.HasValue) image.transform.localScale = scale.Value * Vector3.one;

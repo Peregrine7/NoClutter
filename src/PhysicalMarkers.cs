@@ -20,7 +20,7 @@ internal static class PhysicalMarkersPatch
         {
             CombatHUD hud = SceneSingleton<CombatHUD>.i;
             if (hud == null || hud.aircraft == null || unit == null) return;
-            UnitState state = UnitTracker.Update(unit, hud.aircraft, __result.isSelected == 1 || __result.isFlashing == 1,
+            UnitState state = UnitTracker.Update(unit, hud.aircraft, __result.isSelected == 1, __result.isFlashing == 1,
                 __result.isMinimized == 1, Time.timeSinceLevelLoad - __result.firstSpottedTime);
 
             if (__result.isMinimized == 1 && UnitTracker.IsOwnMissile(unit, hud.aircraft))
@@ -66,11 +66,11 @@ internal static class PhysicalMarkersPatch
             marker.iconIndex = PhysicalHUDMarkerAtlas.GetSliceIndex(
                 enemy ? GameAssets.i.minimizedHostileSprite : GameAssets.i.minimizedFriendlySprite);
         }
-        if (!look.Striped && !look.Static) return;
+        if (!look.Striped && !look.Cut && !look.Static) return;
         if (dot && look.Striped) marker.baseIconSize *= Plugin.StripedDotScale.Value;
         float pixels = marker.baseIconSize * pixelsPerSize * (dot ? 1f : 30f);
         if (!dot && marker.distanceFalloff == 1) pixels *= Mathf.Lerp(1f, 0.45f, state.Facts.Distance * 4E-05f - 0.5f);
-        marker.iconIndex = StripedIcons.ForAtlas(marker.iconIndex, pixels, look.Striped, look.Static);
+        marker.iconIndex = StripedIcons.ForAtlas(marker.iconIndex, pixels, look.Striped, look.Cut, look.Static);
     }
 }
 

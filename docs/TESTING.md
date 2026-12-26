@@ -22,6 +22,8 @@ These cover the rules and whether the hooks fit the game. They can't show how it
 - [ ] A distant unit behind terrain that nobody has seen for 10 s is dimmed, striped and shows static, all at once.
 - [ ] A SAM in range stays visible in Minimal; a missile flashing yellow is always full size and brightness, in every mode, with `ThreatProtection = None`, behind terrain, and with the gear down. With the gear down it disappears again once it's no longer a threat.
 - [ ] In both HUD styles, a missile you fire stays a full-size icon until it hits: beyond 15 km, behind terrain, with the gear down. Wingmen's missiles still follow the friendly missiles rule. Turning `OwnMissilesFull` off mid-flight returns yours to that rule, and Off mode returns them to the game's own size.
+- [ ] With `OnlyApproachingMissiles` on, in both HUD styles: an enemy missile fired at someone else becomes a faint 2x2 dot after its first 4 seconds, and returns to normal while it points your way in plain view. One flashing yellow stays full size and brightness when it turns away or goes behind terrain.
+- [ ] In both HUD styles, lock an aircraft, a vehicle and a building, then put terrain in between: each keeps its full size and brightness and gets thin cuts, clearly lighter than normal stripes. The same goes for a missile locked onto you. *Cuts on locked targets* at 0 removes them.
 - [ ] Cycle to Off, and hold Show All: every icon returns to its normal size and look.
 - [ ] Objective markers and their text dim or disappear together with each `Objectives` setting, in both HUD styles, and return in Off or while holding Show All.
 - [ ] On the map and minimap, a unit unseen for 10 s shows static, and it clears within a second of being spotted.

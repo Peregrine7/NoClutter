@@ -20,7 +20,9 @@ Each effect means one thing, and they can stack on the same icon.
 
 Mission objective markers are hidden on the HUD by default. They stay on the map, and `Light` mode or the `Objectives` setting brings them back.
 
-Selected targets, missiles your warning system has detected and radars locked onto you always show in full. So do missiles you fired, unless you turn that off. Other enemies that can reach you are never dimmed, shrunk or hidden.
+Selected targets, missiles your warning system has detected and radars locked onto you always show at full size and brightness. So do missiles you fired, unless you turn that off. Behind terrain, targets and missiles locked onto you get a few thin cuts instead of stripes. Other enemies that can reach you are never dimmed, shrunk or hidden.
+
+Enemy missiles that aren't locked onto you stay fully visible only while they point roughly your way with no terrain in between. The rest shrink to faint 2x2 dots. Turn off *Only missiles facing you* to keep them all visible.
 
 ### Line of sight
 

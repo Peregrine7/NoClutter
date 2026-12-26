@@ -77,6 +77,32 @@ foreach (DeclutterMode m in Enum.GetValues<DeclutterMode>())
 far.Threat = true;
 Check("protection off", true, Run(far, DeclutterMode.Standard, ThreatProtection.None).Hidden);
 
+// Enemy missiles judged by heading: only those facing the player in plain view are kept, in every mode and with any protection.
+foreach (DeclutterMode m in Enum.GetValues<DeclutterMode>())
+    foreach (ThreatProtection protection in Enum.GetValues<ThreatProtection>())
+        for (int bits = 0; bits < 32; bits++)
+        {
+            var t = new UnitFacts { Side = Side.Enemy, Kind = Kind.Missile, Threat = true, Distance = 500000, Bands = Bands.PastClose | Bands.PastFar | Bands.PastDistant, ViewAngle = 90,
+                HeadingAtPlayer = (bits & 1) != 0, TerrainBlocked = (bits & 2) != 0, UnknownPosition = (bits & 4) != 0, GameMinimized = (bits & 8) != 0, Crowded = (bits & 16) != 0 };
+            var filter = L(); filter.Threats = protection; filter.OnlyApproachingMissiles = true;
+            filter.OtherMissilesSize = ShrinkEffect.Hide;
+            Look seen = DeclutterRules.Decide(t, DeclutterRules.ForMode(m), filter);
+            bool approaching = t.HeadingAtPlayer && !t.TerrainBlocked;
+            Check($"missile filter {m}/{protection}/{bits} hides", !approaching, seen.Hidden);
+            if (approaching) Check($"missile filter {m}/{protection}/{bits} keeps", new Look { Static = seen.Static }, seen);
+            foreach (var other in new[] { t with { Kind = Kind.Aircraft }, t with { Side = Side.Friendly }, t with { Side = Side.Neutral } })
+            {
+                var without = L(); without.Threats = protection;
+                Check($"missile filter {m}/{protection}/{bits} leaves {other.Side} {other.Kind}", DeclutterRules.Decide(other, DeclutterRules.ForMode(m), without), DeclutterRules.Decide(other, DeclutterRules.ForMode(m), filter));
+            }
+        }
+var away = new UnitFacts { Side = Side.Enemy, Kind = Kind.Missile, Threat = true, Distance = 3000 };
+var others = L(); others.OnlyApproachingMissiles = true; others.OtherMissilesSize = ShrinkEffect.Pixel2x2; others.OtherMissilesDim = DimEffect.Dim;
+Check("other missiles: size and dimming", new Look { Shrink = ShrinkEffect.Pixel2x2, Dim = DimEffect.Dim }, DeclutterRules.Decide(away, new RuleSet(), others));
+Check("other missiles: stronger distance dimming wins", DimEffect.DimHeavy, DeclutterRules.Decide(away with { Bands = Bands.PastClose }, new RuleSet { BeyondClose = DimEffect.DimHeavy }, others).Dim);
+Check("other missiles: weaker distance dimming loses", DimEffect.Dim, DeclutterRules.Decide(away with { Bands = Bands.PastClose }, new RuleSet { BeyondClose = DimEffect.DimLight }, others).Dim);
+Check("heading limit", (true, false, true, false), (DeclutterRules.IsHeadingAt(45, 45, false), DeclutterRules.IsHeadingAt(46, 45, false), DeclutterRules.IsHeadingAt(49, 45, true), DeclutterRules.IsHeadingAt(51, 45, true)));
+
 // Every rule, on its own, can hide a unit it describes and leaves an ordinary enemy alone.
 void Hides(string name, RuleSet rules, UnitFacts u)
 {
@@ -164,6 +190,20 @@ foreach (StripePattern p in Enum.GetValues<StripePattern>())
     Check($"{p} hatch keeps outline", 0, broken);
     Check($"{p} hatch fills", true, fill > 1500);
     Check($"{p} dot is striped even when hatched", true, DeclutterRules.ApplyPattern(disc, pattern, 128, 128, StripeStyle.Dashed).AsSpan().SequenceEqual(DeclutterRules.ApplyPattern(disc, pattern, 128, 128, StripeStyle.Hatched)));
+}
+// Thin cuts on locked icons: every edge is cut, but most of it stays.
+foreach (StripePattern p in Enum.GetValues<StripePattern>())
+{
+    var pattern = new byte[128 * 128];
+    for (int i = 0; i < pattern.Length; i++) pattern[i] = (byte)(255 * DeclutterRules.PatternAlpha(DeclutterRules.ForCuts(p), i % 128, i / 128, 128, 3, 0.8f, 0f));
+    var cut = DeclutterRules.ApplyPattern(diamond, pattern, 128, 128, StripeStyle.Dashed);
+    for (int side = 0; side < 4; side++)
+    {
+        int lit = 0, total = 0;
+        for (int i = 0; i < pattern.Length; i++)
+            if (diamond[i] > 0 && (i % 128 < 64 ? 0 : 1) + (i / 128 < 64 ? 0 : 2) == side) { total++; if (cut[i] > 0) lit++; }
+        Check($"{p} cuts diamond edge {side} lightly ({100 * lit / total}% left)", true, lit > total * 0.6 && lit < total * 0.95);
+    }
 }
 // Scrolling: every frame keeps a visible pattern, each differs from the last, and the loop closes.
 foreach (StripePattern p in Enum.GetValues<StripePattern>())

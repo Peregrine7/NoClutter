@@ -22,7 +22,7 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<float> DimLightOpacity, DimOpacity, DimHeavyOpacity, PixelOpacity, FadeSeconds;
     internal static ConfigEntry<StripePattern> Pattern;
     internal static ConfigEntry<StripeStyle> Style;
-    internal static ConfigEntry<float> StripeGapOpacity, StripeSpacing, StripeThickness, StripedDotScale;
+    internal static ConfigEntry<float> StripeGapOpacity, StripeSpacing, StripeThickness, StripedDotScale, LockedCutSize;
     internal static ConfigEntry<PulseTarget> Pulse;
     internal static ConfigEntry<float> StripeScrollSpeed, PulseSpeed, PulseDepth;
     internal static ConfigEntry<float> IndicatorSeconds, IndicatorSize, IndicatorHeight;
@@ -31,7 +31,10 @@ public class Plugin : BaseUnityPlugin
     internal static ConfigEntry<int> MaxIcons;
     internal static ConfigEntry<ThreatProtection> Threats;
     internal static ConfigEntry<float> ThreatRangeMultiplier;
-    internal static ConfigEntry<bool> TargetHidden, MapStaticEnabled, OwnMissilesFull;
+    internal static ConfigEntry<bool> TargetHidden, MapStaticEnabled, OwnMissilesFull, OnlyApproachingMissiles;
+    internal static ConfigEntry<ShrinkEffect> OtherMissilesSize;
+    internal static ConfigEntry<DimEffect> OtherMissilesDim;
+    internal static ConfigEntry<float> ApproachAngle;
     internal static ConfigEntry<DimEffect> CustomObjectives, CustomClose, CustomFar, CustomDistant;
     internal static ConfigEntry<TerrainEffect> CustomTerrain;
     internal static ConfigEntry<UnknownEffect> CustomUnknown;
@@ -162,6 +165,7 @@ public class Plugin : BaseUnityPlugin
             "Dashed cuts the pattern out of the icon's lines. Hatched keeps the outline and fills its inside with the pattern, which is easier to spot but busier. Dots are always cut.");
         StripeThickness = Slider("Appearance", "StripeThickness", "Stripe thickness", 0.33f, 0.15f, 0.85f, 0.01f, "%", "Share of each stripe and gap that is solid.");
         StripeGapOpacity = Slider("Appearance", "StripeGapOpacity", "Gap opacity", 0.1f, 0f, 1f, 0.01f, "%", "Opacity between the stripes.");
+        LockedCutSize = Slider("Appearance", "LockedCutSize", "Cuts on locked targets", 0.2f, 0f, 0.5f, 0.01f, "%", "Anything you lock, and missiles locked onto you, stay at full size and brightness but get thin cuts while behind terrain. This is the share of the icon cut away. 0 turns them off, as does setting 'Behind terrain' to Normal.");
         StripeScrollSpeed = Slider("Animation", "StripeScrollSpeed", "Scroll speed", 0.75f, 0f, 3f, 0.05f, "/s", "How many stripes move past per second on striped icons. 0 keeps them still.");
 
         category = "Out-of-date position: static";
@@ -203,6 +207,15 @@ public class Plugin : BaseUnityPlugin
             note: "Missiles aimed at you (flashing yellow) are always shown in full, even with the landing gear down. No setting here changes that; only Off mode returns to the game's own behaviour.");
         OwnMissilesFull = Toggle("Threats", "OwnMissilesFull", "Own missiles always full", true,
             "Missiles, bombs and rockets you fired are always shown at full size and brightness, however far away, behind terrain, and with the landing gear down. Overrides the friendly missiles rule for them. Works in every mode except Off.");
+        OnlyApproachingMissiles = Toggle("Threats", "OnlyApproachingMissiles", "Only missiles facing you", true,
+            "Keep an enemy missile fully visible only while it points roughly towards you with no terrain in between. Other enemy missiles get the size and dimming below, and follow the distance, terrain and other rules like any other unit. "
+            + "Missiles locked onto you (flashing yellow) always keep their full size and brightness, whichever way they point and even behind terrain. Works in every mode except Off.");
+        ApproachAngle = Slider("Threats", "ApproachAngle", "    facing within", 45f, 5f, 180f, 1f, "°",
+            "How far from pointing straight at you a missile can be and still count as facing you. Used while 'Only missiles facing you' is on.");
+        OtherMissilesSize = Choice("Threats", "OtherMissilesSize", "    others: size", ShrinkEffect.Pixel2x2, shrink,
+            "Size of enemy missiles that are not facing you or are behind terrain, while 'Only missiles facing you' is on. If another size rule also matches, the strongest wins.");
+        OtherMissilesDim = Choice("Threats", "OtherMissilesDim", "    others: dimming", DimEffect.DimLight, dim,
+            "Dimming of enemy missiles that are not facing you or are behind terrain, while 'Only missiles facing you' is on. If distance dims them more, that is used instead.");
         ThreatRangeMultiplier = Slider("Threats", "ThreatRangeMultiplier", "Threat range", 1.25f, 0.5f, 5f, 0.05f, "x",
             "An enemy is a threat within its longest anti-air weapon range times this.");
         NewContactSeconds = Slider("Limits", "NewContactSeconds", "Show new contacts for", 4f, 0f, 30f, 0.5f, "s", "New contacts are shown normally for this long.");
@@ -228,7 +241,7 @@ public class Plugin : BaseUnityPlugin
             Mode.Value = DeclutterMode.Custom;
         RefreshRules();
         if (args.ChangedSetting == Mode && _indicator != null) _indicator.Show(Mode.Value);
-        if (args.ChangedSetting == Pattern || args.ChangedSetting == Style || args.ChangedSetting == StripeThickness || args.ChangedSetting == StripeGapOpacity)
+        if (args.ChangedSetting == Pattern || args.ChangedSetting == Style || args.ChangedSetting == StripeThickness || args.ChangedSetting == StripeGapOpacity || args.ChangedSetting == LockedCutSize)
             StripedIcons.QueueRebuild();
         if (args.ChangedSetting == MapStaticAmount || args.ChangedSetting == MapStaticDetail || args.ChangedSetting == NoiseOpacity)
         {
@@ -255,7 +268,10 @@ public class Plugin : BaseUnityPlugin
             Surface = Metres(SurfaceCloseKm, SurfaceFarKm, SurfaceDistantKm),
             Air = Metres(AirCloseKm, AirFarKm, AirDistantKm),
             FocusAngle = FocusAngle.Value,
-            Threats = Threats.Value
+            Threats = Threats.Value,
+            OnlyApproachingMissiles = OnlyApproachingMissiles.Value,
+            OtherMissilesSize = OtherMissilesSize.Value,
+            OtherMissilesDim = OtherMissilesDim.Value
         };
     }
 

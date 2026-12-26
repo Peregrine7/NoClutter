@@ -9,7 +9,9 @@ internal sealed class UnitState
     public float Alpha = -1f;
     public UnitFacts Facts;
     public bool CrowdCandidate, CanvasResized;
-    public float NextEvaluation, LastSeen, WeaponRange, NextRangeCheck;
+    public float NextEvaluation, NextLockedCheck, LastSeen, WeaponRange, NextRangeCheck;
+    /// <summary>Which way a missile pointed when last seen; zero if not known.</summary>
+    public Vector3 Heading;
     public int TerrainStreak, FadeFrame = -1;
 
     /// <summary>Alpha including any pulse; Alpha itself stays the plain fade so hiding is unaffected.</summary>
@@ -59,8 +61,9 @@ internal static class UnitTracker
     internal static UnitState Get(Unit unit) =>
         unit != null && States.TryGetValue(unit.persistentID.Id, out UnitState state) ? state : null;
 
-    /// <param name="urgent">Selected, flashing or otherwise highlighted by the game.</param>
-    internal static UnitState Update(Unit unit, Aircraft aircraft, bool urgent, bool gameMinimized, float contactAge)
+    /// <param name="selected">Locked by the player.</param>
+    /// <param name="flashing">Highlighted by the game.</param>
+    internal static UnitState Update(Unit unit, Aircraft aircraft, bool selected, bool flashing, bool gameMinimized, float contactAge)
     {
         if (!ReferenceEquals(aircraft, _aircraft)) Reset(aircraft);
         float now = Time.unscaledTime;
@@ -70,10 +73,10 @@ internal static class UnitTracker
         if (!States.TryGetValue(id, out UnitState state)) States[id] = state = new UnitState();
         state.LastSeen = now;
 
-        if (Plugin.Peeking || urgent || contactAge < Plugin.NewContactSeconds.Value || DemandsAttention(unit, id, now))
+        if (Plugin.Peeking || selected || flashing || contactAge < Plugin.NewContactSeconds.Value || DemandsAttention(unit, id, now))
         {
             // Straight to full: something demanding attention should not fade in.
-            state.Look = default;
+            state.Look = new Look { Cut = !Plugin.Peeking && (selected || IsIncomingMissile(unit, aircraft)) && IsLockedBlocked(unit, aircraft, state, now) };
             state.Alpha = 1f;
             state.CrowdCandidate = false;
             state.NextEvaluation = 0f;
@@ -114,6 +117,21 @@ internal static class UnitTracker
         return RadarLocks.TryGetValue(id, out float time) && now - time < LockMemory;
     }
 
+    /// <summary>Whether something locked is behind terrain. It skips the other rules, so this is checked on its own.</summary>
+    private static bool IsLockedBlocked(Unit unit, Aircraft aircraft, UnitState state, float now)
+    {
+        if (Plugin.LockedCutSize.Value <= 0f || Plugin.ActiveRules.TerrainBlocked == TerrainEffect.Normal) return false;
+        FactionHQ hq = aircraft.NetworkHQ;
+        if (hq == null || !hq.TryGetKnownPosition(unit, out GlobalPosition known)) return false;
+        if (now >= state.NextLockedCheck)
+        {
+            state.NextLockedCheck = now + Interval;
+            state.Facts.Distance = (known - aircraft.GlobalPosition()).magnitude; // The 3D HUD sizes the cuts by it.
+            UpdateTerrain(unit, aircraft, known, state, ref state.Facts);
+        }
+        return state.Facts.TerrainBlocked;
+    }
+
     private static void Evaluate(Unit unit, Aircraft aircraft, UnitState state, bool gameMinimized, float now)
     {
         FactionHQ hq = aircraft.NetworkHQ;
@@ -139,7 +157,10 @@ internal static class UnitTracker
         u.UnknownPosition = IsUnknown(unit, hq);
         u.WrongWeapon = u.Side == Side.Enemy && rules[Rule.WrongWeapon] != ShrinkEffect.Normal && IsWrongWeapon(unit);
         u.Crowded = false;
-        if (rules.TerrainBlocked == TerrainEffect.Normal) u.TerrainBlocked = false;
+        bool filtered = DeclutterRules.IsFilteredMissile(u, limits);
+        u.HeadingAtPlayer = filtered && IsHeadingAtPlayer(unit, hq, aircraft.GlobalPosition() - known, state);
+        // A missile's terrain check also decides whether it is a threat, so it is needed even if terrain changes nothing else.
+        if (rules.TerrainBlocked == TerrainEffect.Normal && !filtered) u.TerrainBlocked = false;
         else
         {
             // Something hidden for another reason does not need a raycast.
@@ -149,10 +170,20 @@ internal static class UnitTracker
         }
 
         Look look = DeclutterRules.Decide(u, rules, limits);
-        state.CrowdCandidate = !u.Threat && !look.Hidden && u.ViewAngle < HalfDiagonalFov(cam.mainCamera);
+        state.CrowdCandidate = !DeclutterRules.IsThreat(u, limits) && !look.Hidden && u.ViewAngle < HalfDiagonalFov(cam.mainCamera);
         u.Crowded = state.CrowdCandidate && u.Distance > _crowdCutoff;
         state.Facts = u;
         state.Look = u.Crowded ? DeclutterRules.Decide(u, rules, limits) : look;
+    }
+
+    private static bool IsHeadingAtPlayer(Unit unit, FactionHQ hq, Vector3 toPlayer, UnitState state)
+    {
+        // Like the map's icons, only follow its heading while someone can see it.
+        TrackingInfo tracking = hq.GetTrackingData(unit.persistentID);
+        if (tracking == null || tracking.Observed()) state.Heading = unit.transform.forward;
+        // Never seen pointing anywhere: assume the worst.
+        return state.Heading == Vector3.zero
+            || DeclutterRules.IsHeadingAt(Vector3.Angle(state.Heading, toPlayer), Plugin.ApproachAngle.Value, state.Facts.HeadingAtPlayer);
     }
 
     private static bool IsThreat(Unit unit, Aircraft aircraft, in UnitFacts u, UnitState state, float now)
